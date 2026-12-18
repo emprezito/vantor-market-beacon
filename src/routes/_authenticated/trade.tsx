@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   ChevronDown,
+  ChevronUp,
   CircleUserRound,
   History,
   ListOrdered,
@@ -103,6 +104,7 @@ function Trade() {
   const [activityTab, setActivityTab] = useState<"positions" | "pending" | "history" | "journal">(
     "positions",
   );
+  const [activityOpen, setActivityOpen] = useState(false);
   const watch = useMemo(
     () =>
       watchSymbols
@@ -810,7 +812,11 @@ function Trade() {
         </section>
       </div>
 
-      <section className="vantor-terminal-surface mx-3 mb-2 hidden h-[clamp(132px,24dvh,190px)] shrink-0 border-t border-border bg-card lg:block">
+      <section
+        className={`vantor-terminal-surface mx-3 mb-2 hidden shrink-0 border-t border-border bg-card lg:block ${
+          activityOpen ? "h-[clamp(132px,24dvh,190px)]" : "h-9"
+        }`}
+      >
         <div className="flex h-9 items-end gap-1 border-b border-border px-2 text-[10px] font-medium">
           {(
             [
@@ -823,9 +829,16 @@ function Trade() {
             <button
               key={tab}
               type="button"
-              aria-pressed={activityTab === tab}
-              onClick={() => setActivityTab(tab)}
-              className={`h-8 border-x border-t px-3 ${activityTab === tab ? "border-border bg-background text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              aria-pressed={activityTab === tab && activityOpen}
+              onClick={() => {
+                setActivityTab(tab);
+                setActivityOpen(true);
+              }}
+              className={`h-8 border-x border-t px-3 ${
+                activityTab === tab && activityOpen
+                  ? "border-border bg-background text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
             >
               {label}
               {count > 0 ? (
@@ -835,59 +848,215 @@ function Trade() {
               ) : null}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setActivityOpen((value) => !value)}
+            aria-expanded={activityOpen}
+            aria-label={activityOpen ? "Collapse activity panel" : "Expand activity panel"}
+            className="ml-auto grid h-8 w-8 place-items-center text-muted-foreground hover:text-foreground"
+          >
+            {activityOpen ? (
+              <ChevronDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronUp className="h-3.5 w-3.5" />
+            )}
+          </button>
         </div>
-        <div className="h-[calc(100%-2.25rem)] overflow-auto">
-          {activityTab === "positions" ? (
-            <table className="w-full min-w-[980px] text-[10px]">
-              <thead className="sticky top-0 bg-muted text-left text-[9px] text-muted-foreground">
-                <tr>
-                  {[
-                    "Order",
-                    "Time",
-                    "Side",
-                    "Volume",
-                    "Symbol",
-                    "Open price",
-                    "Stop loss",
-                    "Take profit",
-                    "Current price",
-                    "Profit",
-                    "",
-                  ].map((heading) => (
-                    <th key={heading} className="whitespace-nowrap px-3 py-1.5 font-medium">
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {positions.length === 0 ? (
+        {activityOpen ? (
+          <div className="h-[calc(100%-2.25rem)] overflow-auto">
+            {activityTab === "positions" ? (
+              <table className="w-full min-w-[980px] text-[10px]">
+                <thead className="sticky top-0 bg-muted text-left text-[9px] text-muted-foreground">
                   <tr>
-                    <td colSpan={11} className="px-3 py-8 text-center text-muted-foreground">
-                      No open positions
-                    </td>
+                    {[
+                      "Order",
+                      "Time",
+                      "Side",
+                      "Volume",
+                      "Symbol",
+                      "Open price",
+                      "Stop loss",
+                      "Take profit",
+                      "Current price",
+                      "Profit",
+                      "",
+                    ].map((heading) => (
+                      <th key={heading} className="whitespace-nowrap px-3 py-1.5 font-medium">
+                        {heading}
+                      </th>
+                    ))}
                   </tr>
-                ) : null}
-                {positions.map((position) => {
-                  const positionQuote = quoteFor(quotes, position.symbol, now);
-                  const current = closePriceFromQuote(position.side as Side, positionQuote);
-                  const pnl =
-                    isFallbackQuote(positionQuote) || isStaleFeedQuote(positionQuote)
-                      ? 0
-                      : calcPnl(
-                          position.symbol,
-                          position.side as Side,
-                          Number(position.lots),
-                          Number(position.open_price),
-                          current,
-                        ) * fxRate;
-                  return (
-                    <tr key={position.id} className="border-t border-border/60 hover:bg-accent/40">
+                </thead>
+                <tbody>
+                  {positions.length === 0 ? (
+                    <tr>
+                      <td colSpan={11} className="px-3 py-8 text-center text-muted-foreground">
+                        No open positions
+                      </td>
+                    </tr>
+                  ) : null}
+                  {positions.map((position) => {
+                    const positionQuote = quoteFor(quotes, position.symbol, now);
+                    const current = closePriceFromQuote(position.side as Side, positionQuote);
+                    const pnl =
+                      isFallbackQuote(positionQuote) || isStaleFeedQuote(positionQuote)
+                        ? 0
+                        : calcPnl(
+                            position.symbol,
+                            position.side as Side,
+                            Number(position.lots),
+                            Number(position.open_price),
+                            current,
+                          ) * fxRate;
+                    return (
+                      <tr
+                        key={position.id}
+                        className="border-t border-border/60 hover:bg-accent/40"
+                      >
+                        <td className="px-3 py-1.5 font-mono text-muted-foreground">
+                          {position.id.slice(0, 8)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground">
+                          {new Date(position.opened_at).toLocaleString()}
+                        </td>
+                        <td
+                          className={`px-3 py-1.5 font-semibold ${position.side === "buy" ? "text-positive" : "text-negative"}`}
+                        >
+                          {position.side.toUpperCase()}
+                        </td>
+                        <td className="px-3 py-1.5 font-mono">
+                          {Number(position.lots).toFixed(2)}
+                        </td>
+                        <td className="px-3 py-1.5 font-semibold">{position.symbol}</td>
+                        <td className="px-3 py-1.5 font-mono">
+                          {fmt(position.symbol, Number(position.open_price))}
+                        </td>
+                        <td className="px-3 py-1.5 font-mono">
+                          {position.stop_loss
+                            ? fmt(position.symbol, Number(position.stop_loss))
+                            : "0"}
+                        </td>
+                        <td className="px-3 py-1.5 font-mono">
+                          {position.take_profit
+                            ? fmt(position.symbol, Number(position.take_profit))
+                            : "0"}
+                        </td>
+                        <td className="px-3 py-1.5 font-mono">{fmt(position.symbol, current)}</td>
+                        <td
+                          className={`px-3 py-1.5 font-mono font-semibold ${pnl >= 0 ? "text-positive" : "text-negative"}`}
+                        >
+                          {money(pnl)}
+                        </td>
+                        <td className="px-2 py-1">
+                          <button
+                            type="button"
+                            disabled={readOnly || closePosition.isPending}
+                            onClick={() => closePosition.mutate(position.id)}
+                            className="rounded-lg border border-negative/40 px-2.5 py-1 text-[9px] text-negative hover:bg-negative/10 disabled:opacity-40"
+                          >
+                            Close
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : null}
+
+            {activityTab === "pending" ? (
+              <table className="w-full min-w-[900px] text-[10px]">
+                <thead className="sticky top-0 bg-muted text-left text-[9px] text-muted-foreground">
+                  <tr>
+                    {["Order", "Placed", "Side", "Volume", "Symbol", "Limit", "SL", "TP", ""].map(
+                      (heading) => (
+                        <th key={heading} className="whitespace-nowrap px-3 py-1.5 font-medium">
+                          {heading}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(acc?.pending ?? []).length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">
+                        No pending orders
+                      </td>
+                    </tr>
+                  ) : null}
+                  {(acc?.pending ?? []).map((order) => (
+                    <tr key={order.id} className="border-t border-border/60 hover:bg-accent/40">
                       <td className="px-3 py-1.5 font-mono text-muted-foreground">
-                        {position.id.slice(0, 8)}
+                        {order.id.slice(0, 8)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground">
-                        {new Date(position.opened_at).toLocaleString()}
+                        {new Date(order.created_at).toLocaleString()}
+                      </td>
+                      <td
+                        className={`px-3 py-1.5 font-semibold ${order.side === "buy" ? "text-positive" : "text-negative"}`}
+                      >
+                        {order.side.toUpperCase()} LIMIT
+                      </td>
+                      <td className="px-3 py-1.5 font-mono">{Number(order.lots).toFixed(2)}</td>
+                      <td className="px-3 py-1.5 font-semibold">{order.symbol}</td>
+                      <td className="px-3 py-1.5 font-mono">
+                        {fmt(order.symbol, Number(order.limit_price))}
+                      </td>
+                      <td className="px-3 py-1.5 font-mono">
+                        {order.stop_loss ? fmt(order.symbol, Number(order.stop_loss)) : "0"}
+                      </td>
+                      <td className="px-3 py-1.5 font-mono">
+                        {order.take_profit ? fmt(order.symbol, Number(order.take_profit)) : "0"}
+                      </td>
+                      <td className="px-2 py-1">
+                        <button
+                          type="button"
+                          disabled={readOnly || cancelOrder.isPending}
+                          onClick={() => cancelOrder.mutate(order.id)}
+                          className="rounded-lg border border-border px-2.5 py-1 text-[9px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+                        >
+                          Cancel
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+
+            {activityTab === "history" ? (
+              <table className="w-full min-w-[900px] text-[10px]">
+                <thead className="sticky top-0 bg-muted text-left text-[9px] text-muted-foreground">
+                  <tr>
+                    {[
+                      "Closed",
+                      "Side",
+                      "Volume",
+                      "Symbol",
+                      "Open",
+                      "Close",
+                      "Reason",
+                      "Profit",
+                    ].map((heading) => (
+                      <th key={heading} className="whitespace-nowrap px-3 py-1.5 font-medium">
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(acc?.closed ?? []).length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
+                        No closed trades
+                      </td>
+                    </tr>
+                  ) : null}
+                  {(acc?.closed ?? []).map((position) => (
+                    <tr key={position.id} className="border-t border-border/60 hover:bg-accent/40">
+                      <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground">
+                        {position.closed_at ? new Date(position.closed_at).toLocaleString() : "—"}
                       </td>
                       <td
                         className={`px-3 py-1.5 font-semibold ${position.side === "buy" ? "text-positive" : "text-negative"}`}
@@ -900,156 +1069,27 @@ function Trade() {
                         {fmt(position.symbol, Number(position.open_price))}
                       </td>
                       <td className="px-3 py-1.5 font-mono">
-                        {position.stop_loss
-                          ? fmt(position.symbol, Number(position.stop_loss))
-                          : "0"}
+                        {fmt(position.symbol, Number(position.close_price))}
                       </td>
-                      <td className="px-3 py-1.5 font-mono">
-                        {position.take_profit
-                          ? fmt(position.symbol, Number(position.take_profit))
-                          : "0"}
-                      </td>
-                      <td className="px-3 py-1.5 font-mono">{fmt(position.symbol, current)}</td>
+                      <td className="px-3 py-1.5 text-muted-foreground">{position.close_reason}</td>
                       <td
-                        className={`px-3 py-1.5 font-mono font-semibold ${pnl >= 0 ? "text-positive" : "text-negative"}`}
+                        className={`px-3 py-1.5 font-mono font-semibold ${Number(position.pnl) >= 0 ? "text-positive" : "text-negative"}`}
                       >
-                        {money(pnl)}
-                      </td>
-                      <td className="px-2 py-1">
-                        <button
-                          type="button"
-                          disabled={readOnly || closePosition.isPending}
-                          onClick={() => closePosition.mutate(position.id)}
-                          className="rounded-lg border border-negative/40 px-2.5 py-1 text-[9px] text-negative hover:bg-negative/10 disabled:opacity-40"
-                        >
-                          Close
-                        </button>
+                        {money(Number(position.pnl))}
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : null}
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
 
-          {activityTab === "pending" ? (
-            <table className="w-full min-w-[900px] text-[10px]">
-              <thead className="sticky top-0 bg-muted text-left text-[9px] text-muted-foreground">
-                <tr>
-                  {["Order", "Placed", "Side", "Volume", "Symbol", "Limit", "SL", "TP", ""].map(
-                    (heading) => (
-                      <th key={heading} className="whitespace-nowrap px-3 py-1.5 font-medium">
-                        {heading}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {(acc?.pending ?? []).length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">
-                      No pending orders
-                    </td>
-                  </tr>
-                ) : null}
-                {(acc?.pending ?? []).map((order) => (
-                  <tr key={order.id} className="border-t border-border/60 hover:bg-accent/40">
-                    <td className="px-3 py-1.5 font-mono text-muted-foreground">
-                      {order.id.slice(0, 8)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground">
-                      {new Date(order.created_at).toLocaleString()}
-                    </td>
-                    <td
-                      className={`px-3 py-1.5 font-semibold ${order.side === "buy" ? "text-positive" : "text-negative"}`}
-                    >
-                      {order.side.toUpperCase()} LIMIT
-                    </td>
-                    <td className="px-3 py-1.5 font-mono">{Number(order.lots).toFixed(2)}</td>
-                    <td className="px-3 py-1.5 font-semibold">{order.symbol}</td>
-                    <td className="px-3 py-1.5 font-mono">
-                      {fmt(order.symbol, Number(order.limit_price))}
-                    </td>
-                    <td className="px-3 py-1.5 font-mono">
-                      {order.stop_loss ? fmt(order.symbol, Number(order.stop_loss)) : "0"}
-                    </td>
-                    <td className="px-3 py-1.5 font-mono">
-                      {order.take_profit ? fmt(order.symbol, Number(order.take_profit)) : "0"}
-                    </td>
-                    <td className="px-2 py-1">
-                      <button
-                        type="button"
-                        disabled={readOnly || cancelOrder.isPending}
-                        onClick={() => cancelOrder.mutate(order.id)}
-                        className="rounded-lg border border-border px-2.5 py-1 text-[9px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
-                      >
-                        Cancel
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : null}
-
-          {activityTab === "history" ? (
-            <table className="w-full min-w-[900px] text-[10px]">
-              <thead className="sticky top-0 bg-muted text-left text-[9px] text-muted-foreground">
-                <tr>
-                  {["Closed", "Side", "Volume", "Symbol", "Open", "Close", "Reason", "Profit"].map(
-                    (heading) => (
-                      <th key={heading} className="whitespace-nowrap px-3 py-1.5 font-medium">
-                        {heading}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {(acc?.closed ?? []).length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
-                      No closed trades
-                    </td>
-                  </tr>
-                ) : null}
-                {(acc?.closed ?? []).map((position) => (
-                  <tr key={position.id} className="border-t border-border/60 hover:bg-accent/40">
-                    <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground">
-                      {position.closed_at ? new Date(position.closed_at).toLocaleString() : "—"}
-                    </td>
-                    <td
-                      className={`px-3 py-1.5 font-semibold ${position.side === "buy" ? "text-positive" : "text-negative"}`}
-                    >
-                      {position.side.toUpperCase()}
-                    </td>
-                    <td className="px-3 py-1.5 font-mono">{Number(position.lots).toFixed(2)}</td>
-                    <td className="px-3 py-1.5 font-semibold">{position.symbol}</td>
-                    <td className="px-3 py-1.5 font-mono">
-                      {fmt(position.symbol, Number(position.open_price))}
-                    </td>
-                    <td className="px-3 py-1.5 font-mono">
-                      {fmt(position.symbol, Number(position.close_price))}
-                    </td>
-                    <td className="px-3 py-1.5 text-muted-foreground">{position.close_reason}</td>
-                    <td
-                      className={`px-3 py-1.5 font-mono font-semibold ${Number(position.pnl) >= 0 ? "text-positive" : "text-negative"}`}
-                    >
-                      {money(Number(position.pnl))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : null}
-
-          {activityTab === "journal" ? (
-            <div className="p-8 text-center text-[10px] text-muted-foreground">
-              Session journal events are not persisted yet.
-            </div>
-          ) : null}
-        </div>
+            {activityTab === "journal" ? (
+              <div className="p-8 text-center text-[10px] text-muted-foreground">
+                Session journal events are not persisted yet.
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       <footer className="vantor-terminal-bar mx-3 mb-3 hidden h-7 shrink-0 items-center gap-6 overflow-x-auto whitespace-nowrap px-3 font-mono text-[9px] text-muted-foreground lg:flex">
