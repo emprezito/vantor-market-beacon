@@ -4,8 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  ChartNoAxesCombined,
-  Check,
   ChevronDown,
   CircleUserRound,
   History,
@@ -18,12 +16,6 @@ import {
   Wallet,
 } from "lucide-react";
 import { fmt } from "@/lib/market";
-import {
-  CHART_INDICATOR_KEYS,
-  CHART_INDICATOR_LABELS,
-  DEFAULT_CHART_INDICATORS,
-  type ChartIndicators,
-} from "@/lib/chart-indicators";
 import {
   isFallbackQuote,
   isMarketClosedQuote,
@@ -41,13 +33,13 @@ import {
 } from "@/lib/trading.functions";
 import { useNow } from "@/hooks/use-session";
 import { useAccount } from "@/hooks/use-account";
-import { useMarketCandles, useMarketQuotes } from "@/hooks/use-market-data";
+import { useMarketQuotes } from "@/hooks/use-market-data";
 import { useMarketCatalog } from "@/hooks/use-market-catalog";
 import { useWatchlist } from "@/hooks/use-watchlist";
 import { formatMoney } from "@/lib/account-options";
 import { Button } from "@/components/ui/button";
 import { MarketIdentity } from "@/components/market-identity";
-import { PriceChart } from "@/components/price-chart";
+import { TradingViewChart } from "@/components/tradingview-chart";
 import { PriceFlash } from "@/components/price-flash";
 import {
   Sheet,
@@ -98,7 +90,6 @@ function Trade() {
   const { symbols: watchSymbols, isFavourite, toggle } = useWatchlist();
   const [symbol, setSymbol] = useState("EURUSD");
   const [timeframe, setTimeframe] = useState<ChartInterval>("5min");
-  const [indicators, setIndicators] = useState<ChartIndicators>(DEFAULT_CHART_INDICATORS);
   const [lots, setLots] = useState("0.10");
   const [sl, setSl] = useState("");
   const [tp, setTp] = useState("");
@@ -167,12 +158,6 @@ function Trade() {
     15_000,
     realtimeSymbols,
   );
-  const { candles, loadOlder, hasOlder, isLoadingOlder } = useMarketCandles(
-    symbol,
-    timeframe,
-    55,
-    activeAccount?.id ?? null,
-  );
   const quotes = useMemo(() => mergeQuotes(acc?.quotes, liveQuotes), [acc?.quotes, liveQuotes]);
   const open = useServerFn(openTrade);
   const placeLimit = useServerFn(placeLimitOrder);
@@ -238,18 +223,7 @@ function Trade() {
   });
 
   const positions = useMemo(() => acc?.open ?? [], [acc?.open]);
-  const chartPositions = useMemo(
-    () => positions.filter((position) => position.symbol === symbol),
-    [positions, symbol],
-  );
-  const chartPendingOrders = useMemo(
-    () => (acc?.pending ?? []).filter((order) => order.symbol === symbol),
-    [acc?.pending, symbol],
-  );
-  const chartClosedPositions = useMemo(
-    () => (acc?.closed ?? []).filter((position) => position.symbol === symbol),
-    [acc?.closed, symbol],
-  );
+  const pendingOrders = useMemo(() => acc?.pending ?? [], [acc?.pending]);
   const currency = acc?.account.currency ?? activeAccount?.currency ?? "USD";
   const leverage = Number(acc?.account.leverage ?? activeAccount?.leverage ?? 100);
   const fxRate = Number(acc?.fxRate ?? 1);
@@ -285,7 +259,6 @@ function Trade() {
   const spreadPoints = q.ask > q.bid ? (q.ask - q.bid) / quoteStep : 0;
   const freeMargin = equity - used;
   const marginLevel = used > 0 ? (equity / used) * 100 : 0;
-  const activeIndicatorCount = Object.values(indicators).filter(Boolean).length;
   const chooseType = (next: "market" | "limit") => {
     setOrderType(next);
     if (next === "limit" && limitPrice.trim() === "") setLimitPrice(fmt(symbol, q.mid));
@@ -663,83 +636,17 @@ function Trade() {
               </div>
             </SheetContent>
           </Sheet>
-          <PriceChart
+          <TradingViewChart
             symbol={symbol}
-            quote={q}
-            candles={candles}
             interval={timeframe}
-            positions={chartPositions}
-            pendingOrders={chartPendingOrders}
-            closedPositions={chartClosedPositions}
-            indicators={indicators}
-            indicatorControl={
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Select chart indicators"
-                    className={`relative grid h-9 w-9 place-items-center rounded-md border backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                      activeIndicatorCount > 0
-                        ? "border-primary/45 bg-primary/15 text-primary"
-                        : "border-border bg-card/90 text-muted-foreground hover:bg-accent hover:text-foreground"
-                    }`}
-                  >
-                    <ChartNoAxesCombined className="h-4 w-4" />
-                    {activeIndicatorCount > 0 ? (
-                      <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 font-mono text-[9px] text-primary-foreground">
-                        {activeIndicatorCount}
-                      </span>
-                    ) : null}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-64 border-border bg-popover p-2">
-                  <div className="border-b border-border px-2 pb-2 pt-1">
-                    <div className="text-sm font-semibold text-foreground">Chart indicators</div>
-                    <p className="text-[10px] text-muted-foreground">
-                      Add only the studies you need for this chart.
-                    </p>
-                  </div>
-                  <div className="py-1">
-                    {CHART_INDICATOR_KEYS.map((key) => (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={indicators[key]}
-                        onClick={() =>
-                          setIndicators((current) => ({ ...current, [key]: !current[key] }))
-                        }
-                        className="flex h-11 w-full items-center justify-between rounded-md px-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      >
-                        <span>{CHART_INDICATOR_LABELS[key]}</span>
-                        <span
-                          className={`grid h-5 w-5 place-items-center rounded border ${
-                            indicators[key]
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-input text-transparent"
-                          }`}
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  {activeIndicatorCount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setIndicators(DEFAULT_CHART_INDICATORS)}
-                      className="h-9 w-full rounded-md border border-border text-xs font-semibold text-muted-foreground hover:bg-accent hover:text-foreground"
-                    >
-                      Remove all indicators
-                    </button>
-                  ) : null}
-                </PopoverContent>
-              </Popover>
-            }
+            accountId={activeAccount?.id ?? null}
+            instruments={instruments}
+            quotes={quotes}
+            positions={positions}
+            pendingOrders={pendingOrders}
+            onSymbolChange={selectSymbol}
             onIntervalChange={setTimeframe}
-            onLoadOlder={loadOlder}
-            hasOlder={hasOlder}
-            isLoadingOlder={isLoadingOlder}
-            terminal
+            className="h-[max(360px,calc(100dvh-15rem))] w-full lg:h-full lg:min-h-0"
           />
         </section>
 

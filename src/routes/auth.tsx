@@ -28,7 +28,7 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => data.session && navigate({ to: "/accounts" }));
+    supabase.auth.getSession().then(({ data }) => data.session && navigate({ to: "/dashboard" }));
   }, [navigate]);
 
   const submit = async (e: React.FormEvent) => {
@@ -37,12 +37,12 @@ function AuthPage() {
     if (mode === "up") {
       const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/auth" } });
       if (error) toast.error(error.message);
-      else if (data.session) navigate({ to: "/accounts" });
+      else if (data.session) navigate({ to: "/dashboard" });
       else toast.success("Check your email to confirm your account.");
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) toast.error(error.message);
-      else navigate({ to: "/accounts" });
+      else navigate({ to: "/dashboard" });
     }
     setBusy(false);
   };
@@ -52,7 +52,7 @@ function AuthPage() {
     if (r.error) toast.error(r.error.message ?? "Google sign-in failed");
     else {
       const { data } = await supabase.auth.getSession();
-      if (data.session) navigate({ to: "/accounts" });
+      if (data.session) navigate({ to: "/dashboard" });
     }
   };
 

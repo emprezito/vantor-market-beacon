@@ -2,9 +2,12 @@ import { Link } from "@tanstack/react-router";
 import {
   ClipboardCheck,
   History,
+  LayoutDashboard,
   ListOrdered,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Server,
   ShieldCheck,
   TrendingUp,
@@ -32,6 +35,7 @@ export type NavAccount = {
 };
 
 type NavTo =
+  | "/dashboard"
   | "/accounts"
   | "/trade"
   | "/orders"
@@ -44,6 +48,7 @@ type NavTo =
   | "/profile";
 
 const navItems: { to: NavTo; label: string; icon: LucideIcon }[] = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/accounts", label: "Accounts", icon: Users },
   { to: "/trade", label: "Trade", icon: TrendingUp },
   { to: "/orders", label: "Orders", icon: ListOrdered },
@@ -57,7 +62,7 @@ const navItems: { to: NavTo; label: string; icon: LucideIcon }[] = [
 ];
 
 const bottomItems = navItems.filter((item) =>
-  ["/accounts", "/trade", "/orders", "/profile"].includes(item.to),
+  ["/dashboard", "/accounts", "/trade", "/orders", "/profile"].includes(item.to),
 );
 
 function visibleNavItems(partner: boolean, admin: boolean) {
@@ -124,16 +129,18 @@ export function AccountPicker({
 }
 
 const desktopLink =
-  "flex h-10 items-center gap-3 rounded-md px-3 text-[13px] font-medium text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring";
+  "relative flex h-10 items-center rounded-md text-[13px] font-medium text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring";
 const desktopActive =
-  "flex h-10 items-center gap-3 rounded-md border border-sidebar-border bg-sidebar-accent px-3 text-[13px] font-semibold text-primary shadow-[inset_2px_0_0_var(--color-primary)]";
+  "border border-sidebar-border bg-sidebar-accent font-semibold text-primary shadow-[inset_2px_0_0_var(--color-primary)]";
 
 export function DesktopSidebar({
   accounts,
   activeAccount,
   onSelect,
   onSignOut,
+  onToggle,
   ordersActive,
+  collapsed = false,
   partner = false,
   admin = false,
 }: {
@@ -141,24 +148,53 @@ export function DesktopSidebar({
   activeAccount: NavAccount | null;
   onSelect: (id: string) => void;
   onSignOut: () => void;
+  onToggle: () => void;
   ordersActive: boolean;
+  collapsed?: boolean;
   partner?: boolean;
   admin?: boolean;
 }) {
+  const spacing = collapsed ? "justify-center px-0" : "gap-3 px-3";
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-52 flex-col border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground xl:flex">
-      <Link
-        to={partner ? "/partner" : "/trade"}
-        className="flex h-10 items-center gap-2 px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+    <aside
+      className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-sidebar-border bg-sidebar py-4 text-sidebar-foreground transition-[width] duration-200 xl:flex ${
+        collapsed ? "w-20 px-2" : "w-52 px-3"
+      }`}
+    >
+      <div
+        className={`flex h-10 items-center ${collapsed ? "justify-center gap-1" : "justify-between"}`}
       >
-        <span className="grid h-7 w-7 place-items-center rounded-md border border-primary/35 bg-primary/10 text-xs font-extrabold text-primary">
-          V
-        </span>
-        <span className="text-lg font-extrabold tracking-[-0.03em] text-sidebar-foreground">
-          vantor
-        </span>
-      </Link>
-      {!partner && (
+        <Link
+          to={partner ? "/partner" : "/dashboard"}
+          className={`flex h-10 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
+            collapsed ? "" : "px-2"
+          }`}
+          aria-label={partner ? "Vantor partner portal" : "Vantor dashboard"}
+        >
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-primary/35 bg-primary/10 text-xs font-extrabold text-primary">
+            V
+          </span>
+          {!collapsed ? (
+            <span className="text-lg font-extrabold tracking-[-0.03em] text-sidebar-foreground">
+              vantor
+            </span>
+          ) : null}
+        </Link>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/55 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+        </button>
+      </div>
+      {!partner && !collapsed && (
         <div className="mt-5 border-y border-sidebar-border py-3">
           <p className="mb-2 px-1 text-[11px] font-medium text-sidebar-foreground/45">
             Trading account
@@ -172,22 +208,30 @@ export function DesktopSidebar({
           ) : null}
         </div>
       )}
-      <nav className="mt-4 flex flex-1 flex-col gap-1">
+      <nav className={`flex flex-1 flex-col gap-1 ${collapsed ? "mt-3" : "mt-4"}`}>
         {visibleNavItems(partner, admin).map((item) => {
           const showDot = item.to === "/orders" && ordersActive;
           return (
             <Link
               key={item.to}
               to={item.to}
-              className={desktopLink}
-              activeProps={{ className: desktopActive }}
+              className={`${desktopLink} ${spacing}`}
+              activeProps={{ className: `${desktopLink} ${desktopActive} ${spacing}` }}
               activeOptions={{ exact: true }}
-              aria-label={showDot ? `${item.label} (open orders)` : undefined}
+              aria-label={showDot ? `${item.label} (open orders)` : item.label}
+              title={collapsed ? item.label : undefined}
             >
-              <item.icon className="h-4 w-4" />
-              {item.label}
+              <item.icon className="h-4 w-4 shrink-0" />
+              {!collapsed ? item.label : null}
               {showDot && (
-                <span className="ml-auto h-1.5 w-1.5 rounded-full bg-negative" aria-hidden="true" />
+                <span
+                  className={
+                    collapsed
+                      ? "absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-negative"
+                      : "ml-auto h-1.5 w-1.5 rounded-full bg-negative"
+                  }
+                  aria-hidden="true"
+                />
               )}
             </Link>
           );
@@ -196,10 +240,14 @@ export function DesktopSidebar({
       <button
         type="button"
         onClick={onSignOut}
-        className="flex h-10 items-center gap-3 rounded-md px-3 text-[13px] font-medium text-sidebar-foreground/55 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        aria-label="Sign out"
+        title={collapsed ? "Sign out" : undefined}
+        className={`mt-2 flex h-10 w-full items-center rounded-md text-[13px] font-medium text-sidebar-foreground/55 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
+          collapsed ? "justify-center px-0" : "gap-3 px-3"
+        }`}
       >
         <LogOut className="h-4 w-4" />
-        Sign out
+        {!collapsed ? "Sign out" : null}
       </button>
     </aside>
   );
@@ -293,7 +341,7 @@ export function MobileHeader({
           </SheetContent>
         </Sheet>
         <Link
-          to={partner ? "/partner" : "/trade"}
+          to={partner ? "/partner" : "/dashboard"}
           className="text-lg font-extrabold tracking-[-0.03em] text-sidebar-foreground"
         >
           vantor
@@ -321,7 +369,7 @@ const bottomActive =
 export function MobileBottomNav({ ordersActive }: { ordersActive: boolean }) {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur xl:hidden">
-      <div className="grid grid-cols-4">
+      <div className="grid grid-cols-5">
         {bottomItems.map((item) => {
           const showDot = item.to === "/orders" && ordersActive;
           return (

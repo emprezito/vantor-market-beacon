@@ -6,7 +6,7 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/hooks/use-account";
 import { DesktopSidebar, MobileBottomNav, MobileHeader } from "@/components/app-nav";
@@ -50,6 +50,14 @@ function Layout() {
   const { partner, admin } = Route.useRouteContext();
   const { accounts, activeAccount, setActiveAccount, data } = useAccount();
   useMarketCatalog(!partner);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("vantor.sidebar.collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const ordersActive = (data?.open?.length ?? 0) > 0 || (data?.pending?.length ?? 0) > 0;
   const signOut = async () => {
     await qc.cancelQueries();
@@ -58,6 +66,7 @@ function Layout() {
     navigate({ to: "/auth", replace: true });
   };
   const selectAccount = (id: string) => setActiveAccount(id);
+  const toggleSidebar = () => setSidebarCollapsed((current) => !current);
   const immersiveTerminal = !partner && location.pathname === "/trade";
 
   useEffect(() => {
@@ -65,15 +74,29 @@ function Layout() {
     return () => document.documentElement.classList.remove("dark", "vantor-terminal");
   }, []);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("vantor.sidebar.collapsed", sidebarCollapsed ? "1" : "0");
+    } catch {
+      // Storage may be unavailable; keep the in-memory state.
+    }
+  }, [sidebarCollapsed]);
+
   return (
-    <div className={`min-h-screen bg-background ${immersiveTerminal ? "" : "xl:pl-52"}`}>
+    <div
+      className={`min-h-screen bg-background transition-[padding] duration-200 ${
+        immersiveTerminal ? "" : sidebarCollapsed ? "xl:pl-20" : "xl:pl-52"
+      }`}
+    >
       {!immersiveTerminal ? (
         <DesktopSidebar
           accounts={accounts}
           activeAccount={activeAccount}
           onSelect={selectAccount}
           onSignOut={signOut}
+          onToggle={toggleSidebar}
           ordersActive={ordersActive}
+          collapsed={sidebarCollapsed}
           partner={partner}
           admin={admin}
         />
