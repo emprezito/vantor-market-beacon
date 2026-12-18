@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { fmt } from "@/lib/market";
 import type { Instrument } from "@/lib/market";
 import type { ChartInterval, QuoteMap } from "@/lib/market-data";
 import {
@@ -216,11 +217,39 @@ export function TradingViewChart({
       aria-label="Advanced chart"
     >
       <div ref={containerRef} className="h-full w-full" />
+      <BidAskReadout symbol={symbol} instruments={instruments} quotes={quotes} />
       {status !== "ready" ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/70 text-xs text-muted-foreground">
           {status === "loading" ? "Loading advanced chart…" : "Advanced chart unavailable"}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function BidAskReadout({
+  symbol,
+  instruments,
+  quotes,
+}: {
+  symbol: string;
+  instruments: Instrument[];
+  quotes: QuoteMap;
+}) {
+  const quote = quotes[symbol];
+  if (!quote || !(quote.bid > 0) || !(quote.ask > 0)) return null;
+  const digits = instruments.find((instrument) => instrument.symbol === symbol)?.digits ?? 5;
+  const spread = quote.ask - quote.bid;
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-2 z-10 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-border/70 bg-card/85 px-2.5 py-1 font-mono text-[10px] shadow-sm backdrop-blur sm:flex">
+      <span className="text-muted-foreground">Bid</span>
+      <span className="text-[#5aa2ff]">{fmt(symbol, quote.bid)}</span>
+      <span className="text-border">|</span>
+      <span className="text-muted-foreground">Ask</span>
+      <span className="text-[#ff6b6b]">{fmt(symbol, quote.ask)}</span>
+      <span className="text-border">|</span>
+      <span className="text-muted-foreground">Spr</span>
+      <span className="text-foreground">{(spread / 10 ** -digits).toFixed(1)}</span>
     </div>
   );
 }

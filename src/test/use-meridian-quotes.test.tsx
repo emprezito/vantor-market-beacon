@@ -190,6 +190,44 @@ describe("useMeridianQuotes token renewal", () => {
     expect(statuses).not.toContain("stale");
   });
 
+  it("keeps the status live when the expiring socket closes before the replacement subscribes", async () => {
+    const statuses: string[] = [];
+    const { result } = renderHook(() => {
+      const value = useMeridianQuotes(["EURUSD"], "account-1");
+      useEffect(() => {
+        statuses.push(value.status);
+      }, [value.status]);
+      return value;
+    });
+    await flush();
+
+    const first = FakeWebSocket.instances[0]!;
+    act(() => {
+      first.emit("open");
+      first.message({ event: "connected", data: { protocol: "market-data-v1" } });
+      first.message({ event: "subscribed", data: { symbols: ["EURUSDm"], channels: ["tick"] } });
+    });
+    expect(result.current.status).toBe("live");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_100);
+    });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    const second = FakeWebSocket.instances[1]!;
+
+    act(() => first.close(1000));
+    expect(result.current.status).toBe("live");
+
+    act(() => {
+      second.emit("open");
+      second.message({ event: "connected", data: { protocol: "market-data-v1" } });
+      second.message({ event: "subscribed", data: { symbols: ["EURUSDm"], channels: ["tick"] } });
+    });
+    expect(result.current.status).toBe("live");
+    expect(statuses).not.toContain("reconnecting");
+    expect(statuses).not.toContain("stale");
+  });
+
   it("reconnects after an unexpected socket close", async () => {
     const { result } = renderHook(() => useMeridianQuotes(["EURUSD"], "account-1"));
     await flush();

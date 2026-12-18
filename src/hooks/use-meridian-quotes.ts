@@ -23,6 +23,7 @@ export type MeridianStreamStatus =
 const RETRY_MAX_MS = 30_000;
 const HEARTBEAT_MS = 15_000;
 const PONG_TIMEOUT_MS = 5_000;
+const PENDING_TIMEOUT_MS = 15_000;
 const REFRESH_RETRY_MIN_MS = 5_000;
 const REFRESH_RETRY_MAX_MS = 30_000;
 
@@ -38,6 +39,7 @@ type StreamConnection = {
   idleTimer: ReturnType<typeof setTimeout> | null;
   pongTimer: ReturnType<typeof setTimeout> | null;
   expiryTimer: ReturnType<typeof setTimeout> | null;
+  pendingTimer: ReturnType<typeof setTimeout> | null;
   heartbeat: ReturnType<typeof setInterval> | null;
 };
 
@@ -94,10 +96,12 @@ export function useMeridianQuotes(
       clearTimer(connection.idleTimer);
       clearTimer(connection.pongTimer);
       clearTimer(connection.expiryTimer);
+      clearTimer(connection.pendingTimer);
       if (connection.heartbeat) clearInterval(connection.heartbeat);
       connection.idleTimer = null;
       connection.pongTimer = null;
       connection.expiryTimer = null;
+      connection.pendingTimer = null;
       connection.heartbeat = null;
     };
 
@@ -135,7 +139,15 @@ export function useMeridianQuotes(
       clearTimer(connection.idleTimer);
       connection.idleTimer = setTimeout(() => {
         if (connection.closed) return;
-        if (active === connection) setStatus("stale");
+        const handoffInFlight = pending != null && pending !== connection;
+        if (
+          active === connection &&
+          !handoffInFlight &&
+          typeof document !== "undefined" &&
+          document.visibilityState === "visible"
+        ) {
+          setStatus("stale");
+        }
         sendPing(connection);
       }, MERIDIAN_STREAM_IDLE_MS);
     };
@@ -174,6 +186,8 @@ export function useMeridianQuotes(
       active = connection;
       pending = null;
       connection.promoted = true;
+      clearTimer(connection.pendingTimer);
+      connection.pendingTimer = null;
       attempt = 0;
       refreshAttempt = 0;
       clearTimer(refreshTimer);
@@ -217,10 +231,18 @@ export function useMeridianQuotes(
         idleTimer: null,
         pongTimer: null,
         expiryTimer: null,
+        pendingTimer: null,
         heartbeat: null,
       };
-      if (replacement) pending = connection;
-      else active = connection;
+      if (replacement) {
+        pending = connection;
+        connection.pendingTimer = setTimeout(() => {
+          if (pending !== connection) return;
+          pending = null;
+          closeConnection(connection, 1000, "renewal timeout");
+          scheduleRefreshRetry();
+        }, PENDING_TIMEOUT_MS);
+      } else active = connection;
 
       socket.addEventListener("open", () => {
         if (cancelled || connection.closed) return;
@@ -300,7 +322,8 @@ export function useMeridianQuotes(
           if (previous && next.ts < previous.ts) return current;
           return { ...current, [internal]: next };
         });
-        setStatus("live");
+        if (pending === connection) promote(connection);
+        else if (active === connection) setStatus("live");
         setError(null);
       });
 
@@ -323,7 +346,8 @@ export function useMeridianQuotes(
           active = pending;
           active.promoted = true;
           pending = null;
-          setStatus("reconnecting");
+          // Keep the current status: the replacement is already connecting, so
+          // flashing "reconnecting" here would only be noise during handoff.
           return;
         }
         setStatus(event.code === 1008 ? "unauthorized" : "reconnecting");

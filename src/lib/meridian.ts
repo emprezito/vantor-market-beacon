@@ -10,7 +10,9 @@ export const MERIDIAN_TOKEN_REFRESH_LEAD_MS = 60_000;
 export function meridianTokenRefreshDelayMs(expiresAt: number, now = Date.now()): number {
   const ttl = Math.max(1_000, expiresAt - now);
   if (ttl > MERIDIAN_TOKEN_REFRESH_LEAD_MS + 10_000) return ttl - MERIDIAN_TOKEN_REFRESH_LEAD_MS;
-  return Math.max(1_000, Math.round(ttl * 0.8));
+  // Short-lived tokens (e.g. ~60s) renew at half-life so the make-before-break
+  // handoff has as much overlap as the old socket has remaining lifetime.
+  return Math.max(1_000, Math.round(ttl * 0.5));
 }
 
 export const MERIDIAN_TIMEFRAMES: Record<ChartInterval, string> = {

@@ -69,7 +69,7 @@ describe("Meridian protocol", () => {
 
   it("renews short-lived stream tokens at eighty percent of their lifetime", () => {
     const now = Date.UTC(2026, 0, 1);
-    expect(meridianTokenRefreshDelayMs(now + 40_000, now)).toBe(32_000);
+    expect(meridianTokenRefreshDelayMs(now + 40_000, now)).toBe(20_000);
     expect(meridianTokenRefreshDelayMs(now - 5_000, now)).toBe(1_000);
   });
 });

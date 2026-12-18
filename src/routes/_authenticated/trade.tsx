@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   CircleUserRound,
   History,
@@ -105,6 +107,8 @@ function Trade() {
     "positions",
   );
   const [activityOpen, setActivityOpen] = useState(false);
+  const [marketsOpen, setMarketsOpen] = useState(false);
+  const [orderPanelOpen, setOrderPanelOpen] = useState(false);
   const watch = useMemo(
     () =>
       watchSymbols
@@ -450,9 +454,15 @@ function Trade() {
         </p>
       ) : null}
 
-      <div className="grid lg:min-h-0 lg:flex-1 lg:grid-cols-[230px_minmax(0,1fr)_260px] lg:gap-3 lg:p-3 lg:pb-2 xl:grid-cols-[270px_minmax(0,1fr)_300px]">
-        <aside className="vantor-terminal-surface order-3 hidden min-h-0 border-t border-border bg-card lg:order-1 lg:block lg:border-t-0">
-          <div className="grid h-full min-h-0 grid-cols-[36px_minmax(0,1fr)]">
+      <div className="grid lg:min-h-0 lg:flex-1 lg:flex lg:gap-3 lg:p-3 lg:pb-2">
+        <aside
+          className={`vantor-terminal-surface order-3 hidden min-h-0 border-t border-border bg-card lg:order-1 lg:block lg:shrink-0 lg:border-t-0 ${
+            marketsOpen ? "lg:w-[230px] xl:w-[270px]" : "lg:w-9"
+          }`}
+        >
+          <div
+            className={`grid h-full min-h-0 ${marketsOpen ? "grid-cols-[36px_minmax(0,1fr)]" : "grid-cols-[36px]"}`}
+          >
             <nav className="flex flex-col items-center gap-1 border-r border-border bg-[oklch(0.12_0.017_255)] py-2">
               {TERMINAL_LINKS.map(({ to, label, icon: Icon }) => (
                 <Link
@@ -466,97 +476,112 @@ function Trade() {
                   <Icon className="h-3.5 w-3.5" />
                 </Link>
               ))}
+              <button
+                type="button"
+                onClick={() => setMarketsOpen((value) => !value)}
+                aria-expanded={marketsOpen}
+                aria-label={marketsOpen ? "Collapse markets panel" : "Expand markets panel"}
+                className="mt-auto grid h-8 w-8 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                {marketsOpen ? (
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+              </button>
             </nav>
-            <div className="flex min-h-0 flex-col">
-              <div className="grid grid-cols-3 border-b border-border text-[10px] font-medium text-muted-foreground">
-                {(["all", "favourites", "forex"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    aria-pressed={watchTab === tab}
-                    onClick={() => setWatchTab(tab)}
-                    className={`h-8 capitalize ${watchTab === tab ? "border-b border-primary bg-accent text-foreground" : "hover:bg-accent/50"}`}
-                  >
-                    {tab}
-                  </button>
-                ))}
-              </div>
-              <label className="relative m-2 block">
-                <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  type="search"
-                  value={instrumentQuery}
-                  onChange={(event) => setInstrumentQuery(event.target.value)}
-                  placeholder="Search markets"
-                  className="h-8 w-full rounded-lg border border-input bg-background pl-7 pr-2 text-[11px] outline-none focus:border-primary"
-                />
-              </label>
-              <div className="grid grid-cols-[minmax(52px,1fr)_64px_64px] border-y border-border px-1 py-2 text-[9px] font-medium text-muted-foreground">
-                <span>Symbol</span>
-                <span className="text-right">Bid</span>
-                <span className="text-right">Ask</span>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                {terminalMarkets.length === 0 ? (
-                  <p className="px-3 py-5 text-[10px] leading-relaxed text-muted-foreground">
-                    No markets match this view.
-                  </p>
-                ) : null}
-                {terminalMarkets.map((instrument) => {
-                  const marketQuote = quoteFor(quotes, instrument.symbol, now);
-                  const selected = symbol === instrument.symbol;
-                  return (
-                    <div
-                      key={instrument.symbol}
-                      className={`group grid h-9 grid-cols-[minmax(52px,1fr)_64px_64px] items-center border-b border-border/45 px-1 text-[9px] ${selected ? "bg-primary/10 shadow-[inset_3px_0_0_var(--color-primary)]" : "hover:bg-accent/50"}`}
+            {marketsOpen ? (
+              <div className="flex min-h-0 flex-col">
+                <div className="grid grid-cols-3 border-b border-border text-[10px] font-medium text-muted-foreground">
+                  {(["all", "favourites", "forex"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      aria-pressed={watchTab === tab}
+                      onClick={() => setWatchTab(tab)}
+                      className={`h-8 capitalize ${watchTab === tab ? "border-b border-primary bg-accent text-foreground" : "hover:bg-accent/50"}`}
                     >
-                      <div className="flex min-w-0 items-center gap-1 pr-1">
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+                <label className="relative m-2 block">
+                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="search"
+                    value={instrumentQuery}
+                    onChange={(event) => setInstrumentQuery(event.target.value)}
+                    placeholder="Search markets"
+                    className="h-8 w-full rounded-lg border border-input bg-background pl-7 pr-2 text-[11px] outline-none focus:border-primary"
+                  />
+                </label>
+                <div className="grid grid-cols-[minmax(52px,1fr)_64px_64px] border-y border-border px-1 py-2 text-[9px] font-medium text-muted-foreground">
+                  <span>Symbol</span>
+                  <span className="text-right">Bid</span>
+                  <span className="text-right">Ask</span>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  {terminalMarkets.length === 0 ? (
+                    <p className="px-3 py-5 text-[10px] leading-relaxed text-muted-foreground">
+                      No markets match this view.
+                    </p>
+                  ) : null}
+                  {terminalMarkets.map((instrument) => {
+                    const marketQuote = quoteFor(quotes, instrument.symbol, now);
+                    const selected = symbol === instrument.symbol;
+                    return (
+                      <div
+                        key={instrument.symbol}
+                        className={`group grid h-9 grid-cols-[minmax(52px,1fr)_64px_64px] items-center border-b border-border/45 px-1 text-[9px] ${selected ? "bg-primary/10 shadow-[inset_3px_0_0_var(--color-primary)]" : "hover:bg-accent/50"}`}
+                      >
+                        <div className="flex min-w-0 items-center gap-1 pr-1">
+                          <button
+                            type="button"
+                            onClick={() => selectSymbol(instrument.symbol)}
+                            className="min-w-0 flex-1 truncate text-left font-semibold focus-visible:outline-none"
+                          >
+                            {instrument.symbol}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggle(instrument.symbol)}
+                            aria-label={`${isFavourite(instrument.symbol) ? "Remove" : "Add"} ${instrument.symbol} ${isFavourite(instrument.symbol) ? "from" : "to"} favourites`}
+                            className="shrink-0 text-primary opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                          >
+                            <Star
+                              className="h-2.5 w-2.5"
+                              fill={isFavourite(instrument.symbol) ? "currentColor" : "none"}
+                            />
+                          </button>
+                        </div>
                         <button
                           type="button"
                           onClick={() => selectSymbol(instrument.symbol)}
-                          className="min-w-0 flex-1 truncate text-left font-semibold focus-visible:outline-none"
+                          className="w-full whitespace-nowrap text-right font-mono text-foreground focus-visible:outline-none"
                         >
-                          {instrument.symbol}
+                          <PriceFlash value={marketQuote.bid} className="w-full justify-end">
+                            {fmt(instrument.symbol, marketQuote.bid)}
+                          </PriceFlash>
                         </button>
                         <button
                           type="button"
-                          onClick={() => toggle(instrument.symbol)}
-                          aria-label={`${isFavourite(instrument.symbol) ? "Remove" : "Add"} ${instrument.symbol} ${isFavourite(instrument.symbol) ? "from" : "to"} favourites`}
-                          className="shrink-0 text-primary opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                          onClick={() => selectSymbol(instrument.symbol)}
+                          className="w-full whitespace-nowrap text-right font-mono text-foreground focus-visible:outline-none"
                         >
-                          <Star
-                            className="h-2.5 w-2.5"
-                            fill={isFavourite(instrument.symbol) ? "currentColor" : "none"}
-                          />
+                          <PriceFlash value={marketQuote.ask} className="w-full justify-end">
+                            {fmt(instrument.symbol, marketQuote.ask)}
+                          </PriceFlash>
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => selectSymbol(instrument.symbol)}
-                        className="w-full whitespace-nowrap text-right font-mono text-foreground focus-visible:outline-none"
-                      >
-                        <PriceFlash value={marketQuote.bid} className="w-full justify-end">
-                          {fmt(instrument.symbol, marketQuote.bid)}
-                        </PriceFlash>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => selectSymbol(instrument.symbol)}
-                        className="w-full whitespace-nowrap text-right font-mono text-foreground focus-visible:outline-none"
-                      >
-                        <PriceFlash value={marketQuote.ask} className="w-full justify-end">
-                          {fmt(instrument.symbol, marketQuote.ask)}
-                        </PriceFlash>
-                      </button>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ) : null}
           </div>
         </aside>
 
-        <section className="vantor-terminal-surface order-1 min-w-0 bg-background lg:order-2 lg:min-h-0">
+        <section className="vantor-terminal-surface order-1 min-w-0 bg-background lg:order-2 lg:min-h-0 lg:flex-1 lg:min-w-0">
           <Sheet open={instrumentPickerOpen} onOpenChange={setInstrumentPickerOpen}>
             <SheetContent
               side="bottom"
@@ -652,163 +677,189 @@ function Trade() {
           />
         </section>
 
-        <section className="vantor-terminal-surface order-2 hidden min-h-0 overflow-y-auto border-y border-border bg-card lg:order-3 lg:block lg:border-y-0">
-          <div className="grid h-10 grid-cols-2 border-b border-border text-[10px] font-semibold">
-            <button type="button" className="border-b border-primary bg-accent text-foreground">
-              New order
-            </button>
-            <Link
-              to="/orders"
-              className="grid place-items-center text-muted-foreground hover:bg-accent hover:text-foreground"
-            >
-              Advanced order
-            </Link>
-          </div>
-          <div className="border-b border-border p-3">
+        <section
+          className={`vantor-terminal-surface order-2 hidden min-h-0 overflow-y-auto border-y border-border bg-card lg:order-3 lg:block lg:shrink-0 lg:border-y-0 ${
+            orderPanelOpen ? "lg:w-[260px] xl:w-[300px]" : "lg:w-9 lg:overflow-hidden"
+          }`}
+        >
+          {orderPanelOpen ? (
+            <>
+              <div className="grid h-10 grid-cols-[1fr_1fr_30px] border-b border-border text-[10px] font-semibold">
+                <button type="button" className="border-b border-primary bg-accent text-foreground">
+                  New order
+                </button>
+                <Link
+                  to="/orders"
+                  className="grid place-items-center text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  Advanced order
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setOrderPanelOpen(false)}
+                  aria-label="Collapse order panel"
+                  className="grid place-items-center border-l border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="border-b border-border p-3">
+                <button
+                  type="button"
+                  onClick={() => setInstrumentPickerOpen(true)}
+                  className="flex w-full items-center gap-2 rounded-sm border border-border bg-background p-2 text-left hover:bg-accent"
+                >
+                  {selectedInstrument ? <MarketIdentity instrument={selectedInstrument} /> : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold">{symbol}</span>
+                    <span className="block truncate text-[8px] text-muted-foreground">
+                      {instruments.find((instrument) => instrument.symbol === symbol)?.name ??
+                        symbol}
+                    </span>
+                  </span>
+                  <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                </button>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-medium text-muted-foreground">Type</span>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-background p-1 text-[10px]">
+                    {(["market", "limit"] as const).map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        aria-pressed={orderType === type}
+                        onClick={() => chooseType(type)}
+                        className={`h-7 rounded-lg px-2.5 capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${orderType === type ? "bg-accent font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 p-3">
+                <label className="block text-xs font-medium text-muted-foreground">
+                  Volume (lots)
+                  <input
+                    className={input}
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    value={lots}
+                    onChange={(event) => setLots(event.target.value)}
+                  />
+                </label>
+                {orderType === "limit" ? (
+                  <label className="block text-xs font-medium text-muted-foreground">
+                    Limit price
+                    <input
+                      className={input}
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={limitPrice}
+                      onChange={(event) => setLimitPrice(event.target.value)}
+                      placeholder={fmt(symbol, q.mid)}
+                    />
+                  </label>
+                ) : null}
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-xs font-medium text-muted-foreground">
+                    Stop loss
+                    <input
+                      className={input}
+                      type="number"
+                      step="any"
+                      value={sl}
+                      onChange={(event) => setSl(event.target.value)}
+                      placeholder="Price"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-muted-foreground">
+                    Take profit
+                    <input
+                      className={input}
+                      type="number"
+                      step="any"
+                      value={tp}
+                      onChange={(event) => setTp(event.target.value)}
+                      placeholder="Price"
+                    />
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <Button
+                    variant="negative"
+                    disabled={place.isPending || readOnly || !limitValid || entriesBlocked}
+                    onClick={() => place.mutate("sell")}
+                    className="h-14 flex-col gap-0.5 rounded-xl shadow-lg shadow-negative/15"
+                  >
+                    <span className="text-sm font-bold">
+                      {orderType === "limit" ? "Sell limit" : "Sell"}
+                    </span>
+                    <span className="font-mono text-sm font-semibold">
+                      {fmt(symbol, orderType === "limit" ? Number(limitPrice) || q.bid : q.bid)}
+                    </span>
+                  </Button>
+                  <Button
+                    variant="positive"
+                    disabled={place.isPending || readOnly || !limitValid || entriesBlocked}
+                    onClick={() => place.mutate("buy")}
+                    className="h-14 flex-col gap-0.5 rounded-xl shadow-lg shadow-positive/15"
+                  >
+                    <span className="text-sm font-bold">
+                      {orderType === "limit" ? "Buy limit" : "Buy"}
+                    </span>
+                    <span className="font-mono text-sm font-semibold">
+                      {fmt(symbol, orderType === "limit" ? Number(limitPrice) || q.ask : q.ask)}
+                    </span>
+                  </Button>
+                </div>
+                {orderType === "limit" ? (
+                  <p className="text-[10px] leading-relaxed text-muted-foreground">
+                    Buy limits fill at or below ask; sell limits fill at or above bid.
+                  </p>
+                ) : null}
+                <div className="flex items-center justify-between border-y border-border py-2.5 text-[11px]">
+                  <span className="text-muted-foreground">Required margin</span>
+                  <span className="font-mono font-semibold text-foreground">
+                    {money(
+                      calcMargin(
+                        symbol,
+                        Number(lots) || 0,
+                        orderType === "limit" ? Number(limitPrice) || q.mid : q.mid,
+                        leverage,
+                      ) * fxRate,
+                    )}
+                  </span>
+                </div>
+                {feedBlocked ? (
+                  <p className="rounded-md border border-warning/25 bg-warning/10 p-2 text-[10px] leading-relaxed text-warning">
+                    Meridian pricing is stale. New orders are paused.
+                  </p>
+                ) : null}
+                {marketClosed ? (
+                  <p className="rounded-md border border-border bg-muted/60 p-2 text-[10px] leading-relaxed text-muted-foreground">
+                    This market is closed. Trading resumes when the next session opens.
+                  </p>
+                ) : null}
+                {fallbackBlocked ? (
+                  <p className="rounded-md border border-warning/25 bg-warning/10 p-2 text-[10px] leading-relaxed text-warning">
+                    Live pricing is unavailable. New orders are paused.
+                  </p>
+                ) : null}
+              </div>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={() => setInstrumentPickerOpen(true)}
-              className="flex w-full items-center gap-2 rounded-sm border border-border bg-background p-2 text-left hover:bg-accent"
+              onClick={() => setOrderPanelOpen(true)}
+              aria-label="Expand order panel"
+              className="grid h-full w-full place-items-center text-muted-foreground hover:bg-accent hover:text-foreground"
             >
-              {selectedInstrument ? <MarketIdentity instrument={selectedInstrument} /> : null}
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs font-semibold">{symbol}</span>
-                <span className="block truncate text-[8px] text-muted-foreground">
-                  {instruments.find((instrument) => instrument.symbol === symbol)?.name ?? symbol}
-                </span>
-              </span>
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
+              <ChevronLeft className="h-4 w-4" />
             </button>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="text-[10px] font-medium text-muted-foreground">Type</span>
-              <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-background p-1 text-[10px]">
-                {(["market", "limit"] as const).map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    aria-pressed={orderType === type}
-                    onClick={() => chooseType(type)}
-                    className={`h-7 rounded-lg px-2.5 capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${orderType === type ? "bg-accent font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                  >
-                    {type}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 p-3">
-            <label className="block text-xs font-medium text-muted-foreground">
-              Volume (lots)
-              <input
-                className={input}
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={lots}
-                onChange={(event) => setLots(event.target.value)}
-              />
-            </label>
-            {orderType === "limit" ? (
-              <label className="block text-xs font-medium text-muted-foreground">
-                Limit price
-                <input
-                  className={input}
-                  type="number"
-                  step="any"
-                  min="0"
-                  value={limitPrice}
-                  onChange={(event) => setLimitPrice(event.target.value)}
-                  placeholder={fmt(symbol, q.mid)}
-                />
-              </label>
-            ) : null}
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block text-xs font-medium text-muted-foreground">
-                Stop loss
-                <input
-                  className={input}
-                  type="number"
-                  step="any"
-                  value={sl}
-                  onChange={(event) => setSl(event.target.value)}
-                  placeholder="Price"
-                />
-              </label>
-              <label className="block text-xs font-medium text-muted-foreground">
-                Take profit
-                <input
-                  className={input}
-                  type="number"
-                  step="any"
-                  value={tp}
-                  onChange={(event) => setTp(event.target.value)}
-                  placeholder="Price"
-                />
-              </label>
-            </div>
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <Button
-                variant="negative"
-                disabled={place.isPending || readOnly || !limitValid || entriesBlocked}
-                onClick={() => place.mutate("sell")}
-                className="h-14 flex-col gap-0.5 rounded-xl shadow-lg shadow-negative/15"
-              >
-                <span className="text-sm font-bold">
-                  {orderType === "limit" ? "Sell limit" : "Sell"}
-                </span>
-                <span className="font-mono text-sm font-semibold">
-                  {fmt(symbol, orderType === "limit" ? Number(limitPrice) || q.bid : q.bid)}
-                </span>
-              </Button>
-              <Button
-                variant="positive"
-                disabled={place.isPending || readOnly || !limitValid || entriesBlocked}
-                onClick={() => place.mutate("buy")}
-                className="h-14 flex-col gap-0.5 rounded-xl shadow-lg shadow-positive/15"
-              >
-                <span className="text-sm font-bold">
-                  {orderType === "limit" ? "Buy limit" : "Buy"}
-                </span>
-                <span className="font-mono text-sm font-semibold">
-                  {fmt(symbol, orderType === "limit" ? Number(limitPrice) || q.ask : q.ask)}
-                </span>
-              </Button>
-            </div>
-            {orderType === "limit" ? (
-              <p className="text-[10px] leading-relaxed text-muted-foreground">
-                Buy limits fill at or below ask; sell limits fill at or above bid.
-              </p>
-            ) : null}
-            <div className="flex items-center justify-between border-y border-border py-2.5 text-[11px]">
-              <span className="text-muted-foreground">Required margin</span>
-              <span className="font-mono font-semibold text-foreground">
-                {money(
-                  calcMargin(
-                    symbol,
-                    Number(lots) || 0,
-                    orderType === "limit" ? Number(limitPrice) || q.mid : q.mid,
-                    leverage,
-                  ) * fxRate,
-                )}
-              </span>
-            </div>
-            {feedBlocked ? (
-              <p className="rounded-md border border-warning/25 bg-warning/10 p-2 text-[10px] leading-relaxed text-warning">
-                Meridian pricing is stale. New orders are paused.
-              </p>
-            ) : null}
-            {marketClosed ? (
-              <p className="rounded-md border border-border bg-muted/60 p-2 text-[10px] leading-relaxed text-muted-foreground">
-                This market is closed. Trading resumes when the next session opens.
-              </p>
-            ) : null}
-            {fallbackBlocked ? (
-              <p className="rounded-md border border-warning/25 bg-warning/10 p-2 text-[10px] leading-relaxed text-warning">
-                Live pricing is unavailable. New orders are paused.
-              </p>
-            ) : null}
-          </div>
+          )}
         </section>
       </div>
 
